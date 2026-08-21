@@ -217,6 +217,8 @@ Wiązanie Pythona do biblioteki pilot-link.
 
 %{__sed} -i -e '1s,/usr/bin/env perl,%{__perl},' bindings/Perl/dump.pl
 
+%{__rm} src/parsedate.c
+
 %build
 %{__libtoolize}
 %{__aclocal} -I m4

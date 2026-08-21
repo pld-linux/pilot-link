@@ -35,3 +35,15 @@
  
  		struct 	ToDo todo;
  
+--- pilot-link-0.12.5/src/parsedate.y.orig	2001-07-12 22:02:11.000000000 +0200
++++ pilot-link-0.12.5/src/parsedate.y	2026-08-21 13:57:45.144676299 +0200
+@@ -94,8 +94,7 @@
+ static time_t	yyRelSeconds;
+ 
+ 
+-extern struct tm	*localtime();
+-static void		date_error();
++static void		date_error(char*);
+ %}
+ 
+ %union {
