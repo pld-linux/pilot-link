@@ -5,6 +5,7 @@
 %bcond_without	perl	# Perl bindings
 %bcond_without	python	# Python bindings
 %bcond_with	tcl	# Tcl/Tk bindings
+%bcond_without	tests	# unit tests
 #
 Summary:	File transfer utilities between Linux and PalmPilots
 Summary(es.UTF-8):	Bibliotecas estáticas necesarias para generar aplicaciones Pilot
@@ -13,25 +14,21 @@ Summary(pt_BR.UTF-8):	Utilitários de transferência de dados entre Unix e o Pil
 Summary(ru.UTF-8):	Утилита пересылки файлов между Linux и PalmPilot
 Summary(uk.UTF-8):	Утиліта пересилки файлів між Linux та PalmPilot
 Name:		pilot-link
-Version:	0.12.5
-Release:	18
+Version:	0.15.0
+Release:	1
 License:	GPL v2+
 Group:		Applications/Communications
-Source0:	http://downloads.pilot-link.org/%{name}-%{version}.tar.bz2
-# Source0-md5:	568c55bf504b044f6fbd50baa407c990
-Patch0:		%{name}-ac.patch
-Patch1:		%{name}-open.patch
-Patch2:		%{name}-man.patch
-Patch3:		%{name}-libpng.patch
-Patch4:		%{name}-format.patch
-# from fc
-Patch5:		pilot-link-0.12.5-redefinePerlsymbols.patch
-Patch6:		types.patch
-URL:		http://www.pilot-link.org/
+Source0:	https://github.com/desrod/pilot-link/releases/download/v%{version}/%{name}-%{version}.tar.xz
+# Source0-md5:	22bab5d4366f97d0e9ed47cf30f8ef34
+Patch0:		%{name}-man.patch
+Patch1:		%{name}-python-version.patch
+Patch2:		%{name}-iconv-check.patch
+URL:		https://github.com/desrod/pilot-link
 BuildRequires:	autoconf >= 2.53
 BuildRequires:	automake
 BuildRequires:	bison
 BuildRequires:	bluez-libs-devel
+BuildRequires:	iconv
 BuildRequires:	libpng-devel
 BuildRequires:	libstdc++-devel
 BuildRequires:	libtool
@@ -41,8 +38,10 @@ BuildRequires:	perl-base >= 1:5.6
 %{?with_perl:BuildRequires:	perl-devel >= 1:5.6}
 BuildRequires:	pkgconfig
 BuildRequires:	popt-devel
-%{?with_python:BuildRequires:	python-devel >= 2}
-BuildRequires:	python-modules
+%if %{with python}
+BuildRequires:	python3-devel
+BuildRequires:	python3-setuptools
+%endif
 BuildRequires:	readline-devel >= 5.0
 BuildRequires:	rpmbuild(macros) >= 1.745
 %if %{with tcl}
@@ -186,16 +185,17 @@ PDA::Pilot - Perl binding to pilot-link library.
 %description -n perl-PDA-Pilot -l pl.UTF-8
 PDA::Pilot - wiązanie Perla do biblioteki pilot-link.
 
-%package -n python-pilot-link
+%package -n python3-pilot-link
 Summary:	Python binding to pilot-link library
 Summary(pl.UTF-8):	Wiązanie Pythona do biblioteki pilot-link
 Group:		Libraries/Python
 Requires:	%{name}-libs = %{version}-%{release}
+Obsoletes:	python-pilot-link < 0.15.0-1
 
-%description -n python-pilot-link
+%description -n python3-pilot-link
 Python binding to pilot-link library.
 
-%description -n python-pilot-link -l pl.UTF-8
+%description -n python3-pilot-link -l pl.UTF-8
 Wiązanie Pythona do biblioteki pilot-link.
 
 %prep
@@ -203,10 +203,6 @@ Wiązanie Pythona do biblioteki pilot-link.
 %patch -P0 -p1
 %patch -P1 -p1
 %patch -P2 -p1
-%patch -P3 -p1
-%patch -P4 -p1
-%patch -P5 -p1
-%patch -P6 -p1
 
 %if "%{_lib}" != "lib"
 %{__sed} -i -e 's#/lib\>#/%{_lib}#g' m4/python.m4
@@ -225,9 +221,11 @@ Wiązanie Pythona do biblioteki pilot-link.
 %{__autoconf}
 %{__autoheader}
 %{__automake}
+# JAVA* from the builder environment would enable Java bindings that need jni.h
 %configure \
-	PYTHON="%{__python}" \
+	PYTHON="%{__python3}" \
 	ac_cv_lib_iconv_libiconv=no \
+	JAVA= JAVAC= JAR= \
 	%{!?debug:--disable-debug} \
 	--enable-conduits \
 	--enable-libusb \
@@ -242,16 +240,24 @@ Wiązanie Pythona do biblioteki pilot-link.
 %{__make} -j1 \
 	LIBDIR="%{_datadir}"
 
+%if %{with tests}
+%{__make} -j1 check
+%endif
+
 %install
 rm -rf $RPM_BUILD_ROOT
 
 %{__make} install \
 	DESTDIR=$RPM_BUILD_ROOT
 
+%if %{with perl}
+%{__rm} $RPM_BUILD_ROOT%{perl_archlib}/perllocal.pod
+%{__rm} $RPM_BUILD_ROOT%{perl_vendorarch}/auto/PDA/Pilot/.packlist
+%endif
+
 %if %{with python}
-%py_comp $RPM_BUILD_ROOT%{py_sitedir}
-%py_ocomp $RPM_BUILD_ROOT%{py_sitedir}
-%py_postclean
+%py3_comp $RPM_BUILD_ROOT%{py3_sitedir}
+%py3_ocomp $RPM_BUILD_ROOT%{py3_sitedir}
 %endif
 
 %clean
@@ -305,10 +311,11 @@ rm -rf $RPM_BUILD_ROOT
 %endif
 
 %if %{with python}
-%files -n python-pilot-link
+%files -n python3-pilot-link
 %defattr(644,root,root,755)
-%attr(755,root,root) %{py_sitedir}/_pisock.so
-%{py_sitedir}/pisock.py[co]
-%{py_sitedir}/pisockextras.py[co]
-%{py_sitedir}/python_libpisock-%{version}-py*.egg-info
+%attr(755,root,root) %{py3_sitedir}/_pisock.cpython-*.so
+%{py3_sitedir}/pisock.py
+%{py3_sitedir}/pisockextras.py
+%{py3_sitedir}/__pycache__/pisock*.py[co]
+%{py3_sitedir}/python_libpisock-%{version}-py*.egg-info
 %endif

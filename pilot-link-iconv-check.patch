@@ -1,0 +1,15 @@
+# autoconf eats transbuf[10] and iconv() takes char **, so the CP1252 check never compiled
+--- a/configure.ac
++++ b/configure.ac
+@@ -465,9 +465,9 @@
+ 
+ int main (int argc, char **argv)
+ {
+-	const char *pc = "\x66\x66\x66\x66\x66\x66\x66\xA9";
++	char *pc = "\x66\x66\x66\x66\x66\x66\x66\xA9";
+ 	const char *utf8 = "\x66\x66\x66\x66\x66\x66\x66\xC2\xA9";
+-	char transbuf[10], *trans = transbuf;
++	char transbuf@<:@10@:>@, *trans = transbuf;
+ 	iconv_t cd;
+ 	size_t pc_len = strlen (pc), utf8_len = 10;
+ 	size_t utf8_real_len = strlen (utf8);
